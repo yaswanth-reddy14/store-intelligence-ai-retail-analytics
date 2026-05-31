@@ -29,4 +29,4 @@ databases:
   - name: store-intelligence-db
     plan: free
     databaseName: store_intelligence
-    user: postgres
+    user: si_user
