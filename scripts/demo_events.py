@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+import argparse
+from datetime import datetime, timedelta, timezone
+from uuid import uuid4
+
+import requests
+
+
+def event(visitor: str, kind: str, timestamp: datetime, zone: str | None = None, dwell: int = 0, queue_depth: int | None = None, staff: bool = False) -> dict:
+    metadata = {"session_seq": 1}
+    if queue_depth is not None:
+        metadata["queue_depth"] = queue_depth
+    return {
+        "event_id": str(uuid4()), "store_id": "ST1008", "camera_id": "CAM_4" if zone == "BILLING" else "CAM_1",
+        "visitor_id": visitor, "event_type": kind, "timestamp": timestamp.isoformat().replace("+00:00", "Z"),
+        "zone_id": zone, "dwell_ms": dwell, "is_staff": staff, "confidence": 0.93, "metadata": metadata,
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--api-url", default="http://localhost:8000")
+    args = parser.parse_args()
+    now = datetime.now(timezone.utc)
+    events = []
+    for index in range(1, 13):
+        visitor, seen = f"VIS_DEMO_{index:03d}", now - timedelta(minutes=12 - index)
+        events += [event(visitor, "ENTRY", seen), event(visitor, "ZONE_ENTER", seen + timedelta(seconds=20), "SKINCARE"), event(visitor, "ZONE_DWELL", seen + timedelta(seconds=55), "SKINCARE", 35000)]
+        if index <= 7:
+            events.append(event(visitor, "BILLING_QUEUE_JOIN", seen + timedelta(minutes=2), "BILLING", queue_depth=index))
+        if index in {6, 7}:
+            events.append(event(visitor, "BILLING_QUEUE_ABANDON", seen + timedelta(minutes=4), "BILLING"))
+        if index <= 4:
+            events.append(event(visitor, "EXIT", seen + timedelta(minutes=5)))
+    response = requests.post(f"{args.api_url}/events/ingest", json={"events": events}, timeout=30)
+    response.raise_for_status()
+    print({"events": response.json()})
+    transactions = [
+        {"transaction_id": f"DEMO_TXN_{index:03d}", "store_id": "ST1008", "timestamp": (now - timedelta(minutes=10 - index)).isoformat().replace("+00:00", "Z"), "basket_value_inr": 450 + index * 125, "metadata": {"source": "demo replay"}}
+        for index in range(1, 6)
+    ]
+    response = requests.post(f"{args.api_url}/transactions/ingest", json={"transactions": transactions}, timeout=30)
+    response.raise_for_status()
+    print({"transactions": response.json()})

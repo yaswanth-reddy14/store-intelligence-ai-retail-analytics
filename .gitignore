@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+.env
+node_modules/
+dist/
+events.jsonl
+*.pyc
+*.sqlite
+*.pt
