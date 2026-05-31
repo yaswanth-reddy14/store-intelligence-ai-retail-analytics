@@ -10,7 +10,7 @@ services:
         fromDatabase:
           name: store-intelligence-db
           property: connectionString
-      - key: rediss://default:gQAAAAAAASVaAAIgcDJlMjRiYmYxNDllMjI0MTA2YWE1ODg1N2EwZWU4ZWUwNg@polished-frog-75098.upstash.io:6379
+      - key: REDIS_URL
         sync: false
       - key: CORS_ORIGINS
         sync: false
