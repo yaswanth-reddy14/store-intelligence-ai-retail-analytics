@@ -19,8 +19,7 @@ End-to-end store analytics pipeline: raw CCTV footage → structured behavioural
 
 > Free-tier cold start: first request after 15 min idle takes up to 30 s. Subsequent requests are fast.
 
-**Live metrics from Brigade Road store (ST1008):**
-12 unique visitors · 41.7% conversion rate · ₹4,125 revenue · queue depth 7 · 35 s avg dwell
+> To see live metrics on the deployed dashboard, run `python scripts/demo_events.py --api-url https://store-intelligence-api-3fkg.onrender.com --store-id ST1008` to inject fresh demo data. Metrics update immediately via WebSocket push.
 
 ---
 
