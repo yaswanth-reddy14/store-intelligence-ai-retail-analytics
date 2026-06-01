@@ -5,7 +5,7 @@ import { Activity, AlertTriangle, BarChart3, HeartPulse, LayoutDashboard, Map, R
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import "./styles.css";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:8000";
+const API = import.meta.env.VITE_API_URL || "/api";
 const STORE = "ST1008";
 const pages = [
   ["Overview", LayoutDashboard], ["Live Events", Radio], ["Funnel", BarChart3],
@@ -29,7 +29,8 @@ function App() {
   const health = useQuery({ queryKey: ["health"], queryFn: () => get("/health"), refetchInterval: 5000 });
   const [trend, setTrend] = useState<any[]>([]);
   useEffect(() => {
-    const socket = new WebSocket(`${API.replace(/^http/, "ws")}/ws`);
+    const wsBase = API.startsWith("/") ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}` : API.replace(/^http/, "ws");
+    const socket = new WebSocket(`${wsBase}/ws`);
     socket.onmessage = () => client.invalidateQueries();
     socket.onopen = () => socket.send("dashboard-ready");
     return () => socket.close();

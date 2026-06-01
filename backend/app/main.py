@@ -60,6 +60,39 @@ def _layout() -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"stores": []}
 
 
+def _seed_events(db) -> None:
+    """Seed events.jsonl with current timestamps if no events exist within the last 24h."""
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    if db.scalar(select(Event.event_id).where(Event.timestamp >= since).limit(1)):
+        return
+    seed_path = Path(os.getenv("EVENTS_SEED_PATH", "events.jsonl"))
+    if not seed_path.exists():
+        return
+    raw = [json.loads(line) for line in seed_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not raw:
+        return
+    anchor = min(datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")) for e in raw)
+    offset = datetime.now(timezone.utc) - anchor
+    for e in raw:
+        original_ts = datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00"))
+        rebased_ts = original_ts + offset
+        db.add(Event(
+            event_id=str(uuid4()),
+            store_id=e["store_id"],
+            camera_id=e.get("camera_id"),
+            visitor_id=e["visitor_id"],
+            event_type=e["event_type"],
+            timestamp=rebased_ts,
+            zone_id=e.get("zone_id"),
+            dwell_ms=e.get("dwell_ms", 0),
+            is_staff=e.get("is_staff", False),
+            confidence=e.get("confidence", 1.0),
+            event_metadata=e.get("metadata", {}),
+        ))
+    db.commit()
+    logger.info(json.dumps({"event": "seed_complete", "count": len(raw)}))
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
@@ -69,6 +102,7 @@ async def lifespan(_: FastAPI):
             if not db.get(Store, item["store_id"]):
                 db.add(Store(store_id=item["store_id"], name=item.get("name", ""), city=item.get("city", ""), layout=item))
         db.commit()
+        _seed_events(db)
     yield
 
 
