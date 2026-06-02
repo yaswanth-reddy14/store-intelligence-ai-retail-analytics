@@ -41,6 +41,7 @@ services:
       - ./config:/app/config:ro
       - ./data:/app/data:ro
       - ./events.jsonl:/app/events.jsonl:ro
+      - ./pos_transactions.jsonl:/app/pos_transactions.jsonl:ro
 
   frontend:
     build: ./frontend

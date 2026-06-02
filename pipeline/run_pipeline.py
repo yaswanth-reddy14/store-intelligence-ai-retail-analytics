@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -21,7 +22,14 @@ def run(args) -> None:
     publisher = Publisher(args.api_url, args.output)
     started_at = datetime.fromisoformat(args.started_at.replace("Z", "+00:00")).astimezone(timezone.utc)
     for path in args.videos:
-        camera_id = f"CAM_{Path(path).stem.split()[-1]}"
+        stem = Path(path).stem
+        # "CAM 3 - entry" → CAM_3; "entry 1" → CAM_ENTRY_1; "billing_area" → CAM_BILLING_AREA
+        _cam_num = re.match(r"cam\s+(\d+)", stem, re.IGNORECASE)
+        if _cam_num:
+            camera_id = f"CAM_{_cam_num.group(1)}"
+        else:
+            safe = re.sub(r"[^a-zA-Z0-9]+", "_", stem).strip("_").upper()
+            camera_id = f"CAM_{safe}"
         tracker, capture = ByteTrackLite(), cv2.VideoCapture(path)
         fps = capture.get(cv2.CAP_PROP_FPS) or 15
         frame_number = 0

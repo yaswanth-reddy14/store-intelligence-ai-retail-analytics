@@ -19,20 +19,64 @@ End-to-end store analytics pipeline: raw CCTV footage → structured behavioural
 
 > Free-tier cold start: first request after 15 min idle takes up to 30 s. Subsequent requests are fast.
 
-> To see live metrics on the deployed dashboard, run `python scripts/demo_events.py --api-url https://store-intelligence-api-3fkg.onrender.com --store-id ST1008` to inject fresh demo data. Metrics update immediately via WebSocket push.
+> **All dashboard values are derived from the supplied CCTV footage and POS export.**  
+> The raw video files are not in this repository (challenge licence restriction). Instead, `events.jsonl` (418 behavioural events) and `pos_transactions.jsonl` (24 invoices, INR 34,331 revenue) were generated locally by running the detection pipeline on all 8 camera clips and normalising the actual POS export. These derived files ARE committed to the repo. On startup the API rebases both files to the current time window so analytics are always live.
+
+---
+
+## Dashboard Data Provenance
+
+```
+Challenge CCTV clips (local — not in repo)
+  cam_videos/Store 1/CAM 3 - entry.mp4      ──┐
+  cam_videos/Store 1/CAM 1 - zone.mp4         │  bash pipeline/run.sh
+  cam_videos/Store 1/CAM 2 - zone.mp4         │  (run once locally)
+  cam_videos/Store 1/CAM 5 - billing.mp4      │
+  cam_videos/Store 2/entry 1.mp4              │
+  cam_videos/Store 2/entry 2.mp4              │
+  cam_videos/Store 2/zone.mp4                 │
+  cam_videos/Store 2/billing_area.mp4       ──┤
+  data/pos.csv (POS export)                 ──┘
+        │
+        ▼
+  events.jsonl              ← 418 real detection events  (committed)
+  pos_transactions.jsonl    ← 24 real POS transactions   (committed)
+        │
+        ▼  git push → Render auto-deploys
+  Dockerfile.render-api COPY events.jsonl, COPY pos_transactions.jsonl
+        │
+        ▼  API starts: _seed_events() + _seed_transactions()
+  PostgreSQL ← events rebased to current time window
+        │
+        ▼
+  /stores/ST1008/metrics — real visitor counts, conversion rate, revenue
+  /stores/ST1008/funnel  — real stage drop-offs from tracked visits
+  /stores/ST1008/heatmap — real zone dwell times from video tracking
+  Dashboard              — real analytics, updates live via WebSocket
+```
+
+No demo data. No synthetic visitors. No hardcoded metrics.
 
 ---
 
 ## Quick Start (Local)
 
-Five commands from clone to live dashboard:
+Three commands from clone to live dashboard:
 
 ```bash
 git clone https://github.com/yaswanth-reddy14/store-intelligence
-cd store-intelligence
+cd "store-intelligence"
 docker compose up --build
-python scripts/demo_events.py --api-url http://localhost:8000
-python scripts/load_pos.py "C:\path\to\Brigade_Bangalore_10_April_26.csv" --api-url http://localhost:8000
+```
+
+Dashboard at `http://localhost:3000` — metrics load immediately from the committed  
+`events.jsonl` and `pos_transactions.jsonl`. No additional setup required.
+
+To re-generate events from the challenge clips (if you have the videos locally):
+
+```bash
+bash pipeline/run.sh          # regenerate events.jsonl + pos_transactions.jsonl
+docker compose restart api    # reseed the database
 ```
 
 | URL | What you see |
@@ -46,26 +90,54 @@ python scripts/load_pos.py "C:\path\to\Brigade_Bangalore_10_April_26.csv" --api-
 
 ## Detection Pipeline
 
-Processes raw CCTV clips and ingests structured events into the API.
+Processes raw CCTV clips and emits structured events into `events.jsonl`. The one-command script handles both stores:
 
 ```bash
 pip install -r pipeline/requirements.txt
-
-python -m pipeline.run_pipeline \
-  "C:\path\to\CAM 1.mp4" \
-  "C:\path\to\CAM 2.mp4" \
-  "C:\path\to\CAM 3.mp4" \
-  "C:\path\to\CAM 4.mp4" \
-  "C:\path\to\CAM 5.mp4" \
-  --api-url http://localhost:8000
+bash pipeline/run.sh
 ```
 
-To feed into the live deployed API:
+Or process individual stores manually:
 
 ```bash
-python -m pipeline.run_pipeline "C:\path\to\CAM 1.mp4" ... \
-  --api-url https://store-intelligence-api-3fkg.onrender.com
+# Store 1 → ST1008
+python -m pipeline.run_pipeline \
+  "cam_videos/Store 1/CAM 3 - entry.mp4" \
+  "cam_videos/Store 1/CAM 1 - zone.mp4" \
+  "cam_videos/Store 1/CAM 2 - zone.mp4" \
+  "cam_videos/Store 1/CAM 5 - billing.mp4" \
+  --store-id ST1008 \
+  --started-at "2026-04-10T12:10:00+05:30" \
+  --output events.jsonl
+
+# Store 2 → STORE_BLR_002
+python -m pipeline.run_pipeline \
+  "cam_videos/Store 2/entry 1.mp4" \
+  "cam_videos/Store 2/entry 2.mp4" \
+  "cam_videos/Store 2/zone.mp4" \
+  "cam_videos/Store 2/billing_area.mp4" \
+  --store-id STORE_BLR_002 \
+  --started-at "2026-04-10T12:10:00+05:30" \
+  --output events.jsonl
+
+# POS transactions (grouped from line-item export)
+python scripts/load_pos.py data/pos.csv --output-jsonl pos_transactions.jsonl --no-rebase
 ```
+
+To post events to a live API immediately during processing, add `--api-url http://localhost:8000`.
+
+**Camera ID mapping** (extracted from filename automatically):
+
+| Video file | camera_id | Role |
+| --- | --- | --- |
+| `CAM 3 - entry.mp4` | `CAM_3` | ENTRY |
+| `CAM 1 - zone.mp4` | `CAM_1` | FLOOR |
+| `CAM 2 - zone.mp4` | `CAM_2` | FLOOR |
+| `CAM 5 - billing.mp4` | `CAM_5` | BILLING |
+| `entry 1.mp4` | `CAM_ENTRY_1` | ENTRY |
+| `entry 2.mp4` | `CAM_ENTRY_2` | ENTRY |
+| `zone.mp4` | `CAM_ZONE` | FLOOR |
+| `billing_area.mp4` | `CAM_BILLING_AREA` | BILLING |
 
 **Pipeline stages:**
 

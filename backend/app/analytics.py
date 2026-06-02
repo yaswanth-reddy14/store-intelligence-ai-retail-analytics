@@ -119,7 +119,11 @@ def compute_funnel(events: Iterable[Any], transactions: Iterable[Any]) -> dict[s
         drop_off = round((previous - count) / previous * 100, 2) if previous else 0.0
         output.append({"stage": label, "count": count, "drop_off_percent": max(0.0, drop_off)})
         previous = count
-    purchased = len(set(correlate_purchases(events, transactions).values()))
+    # Restrict conversions to visitors who were counted at Entry so the funnel
+    # remains monotone even when cross-camera re-ID assigns a billing visitor a
+    # different visitor_id than the entry camera observed.
+    converted_ids = set(correlate_purchases(events, transactions).values()) & entry_visitors
+    purchased = min(len(converted_ids), previous) if previous is not None else 0
     drop_off = round((previous - purchased) / previous * 100, 2) if previous else 0.0
     output.append({"stage": "Purchase", "count": purchased, "drop_off_percent": max(0.0, drop_off)})
     return {"stages": output}

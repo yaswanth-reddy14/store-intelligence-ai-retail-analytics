@@ -12,6 +12,9 @@ class EventGenerator:
         self.sessions = SessionManager()
         self.current_zone: dict[str, str | None] = {}
         self.entered: set[str] = set()
+        # Only visitors who emitted BILLING_QUEUE_JOIN can later emit BILLING_QUEUE_ABANDON.
+        # Without this guard abandonment_rate can exceed 1.0 when queue_depth=0 exits fire.
+        self._billing_joiners: set[str] = set()
 
     def process(self, camera_id: str, visitor_id: str, timestamp: datetime, zone_id: str | None, role: str, is_staff: bool, confidence: float, reidentified: bool = False, queue_depth: int = 0, threshold_direction: str | None = None) -> list[dict]:
         session = self.sessions.touch(visitor_id, timestamp)
@@ -31,13 +34,15 @@ class EventGenerator:
             if previous:
                 entered_at = session.zones.pop(previous, timestamp)
                 events.append(self._event(camera_id, visitor_id, "ZONE_EXIT", timestamp, previous, int((timestamp - entered_at).total_seconds() * 1000), is_staff, confidence))
-                if previous == "BILLING":
+                if previous == "BILLING" and visitor_id in self._billing_joiners:
                     events.append(self._event(camera_id, visitor_id, "BILLING_QUEUE_ABANDON", timestamp, previous, 0, is_staff, confidence))
+                    self._billing_joiners.discard(visitor_id)
             if zone_id:
                 session.zones[zone_id] = timestamp
                 events.append(self._event(camera_id, visitor_id, "ZONE_ENTER", timestamp, zone_id, 0, is_staff, confidence))
                 if zone_id == "BILLING" and queue_depth > 0:
                     events.append(self._event(camera_id, visitor_id, "BILLING_QUEUE_JOIN", timestamp, zone_id, 0, is_staff, confidence, {"queue_depth": queue_depth}))
+                    self._billing_joiners.add(visitor_id)
             self.current_zone[visitor_id] = zone_id
         if zone_id and zone_id in session.zones:
             dwell_ms = int((timestamp - session.zones[zone_id]).total_seconds() * 1000)

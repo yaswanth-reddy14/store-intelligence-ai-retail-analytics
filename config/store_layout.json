@@ -1,43 +1,94 @@
 {
   "stores": [
     {
-      "store_id": "STORE_BLR_002",
-      "name": "Brigade Road",
-      "city": "Bangalore",
-      "timezone": "Asia/Kolkata",
-      "open_hours": {"start": "10:00", "end": "22:00"},
-      "zones": [
-        {"zone_id": "ENTRY", "name": "Entry threshold", "camera_ids": ["CAM_1"], "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]},
-        {"zone_id": "MAKEUP", "name": "Makeup and cosmetics", "camera_ids": ["CAM_2", "CAM_5"], "polygon": [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]},
-        {"zone_id": "SKINCARE", "name": "Skincare brands", "camera_ids": ["CAM_2", "CAM_5"], "polygon": [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]},
-        {"zone_id": "ACCESSORIES", "name": "Accessories", "camera_ids": ["CAM_3"], "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]},
-        {"zone_id": "BILLING", "name": "Billing queue and checkout", "camera_ids": ["CAM_4"], "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]}
-      ],
-      "camera_roles": {"CAM_1": "ENTRY", "CAM_2": "FLOOR", "CAM_3": "FLOOR", "CAM_4": "BILLING", "CAM_5": "FLOOR"},
-      "camera_thresholds": {"CAM_1": {"axis": "y", "position": 0.55, "inbound": "increasing"}}
-    },
-    {
       "store_id": "ST1008",
       "name": "Brigade Road",
       "city": "Bangalore",
       "timezone": "Asia/Kolkata",
       "open_hours": {"start": "10:00", "end": "22:00"},
       "zones": [
-        {"zone_id": "ENTRY", "name": "Entry threshold", "camera_ids": ["CAM_1"], "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]},
-        {"zone_id": "MAKEUP", "name": "Makeup and cosmetics", "camera_ids": ["CAM_2", "CAM_5"], "polygon": [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]},
-        {"zone_id": "SKINCARE", "name": "Skincare brands", "camera_ids": ["CAM_2", "CAM_5"], "polygon": [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]},
-        {"zone_id": "ACCESSORIES", "name": "Accessories", "camera_ids": ["CAM_3"], "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]},
-        {"zone_id": "BILLING", "name": "Billing queue and checkout", "camera_ids": ["CAM_4"], "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]}
+        {
+          "zone_id": "ENTRY",
+          "name": "Entry threshold",
+          "camera_ids": ["CAM_3"],
+          "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        },
+        {
+          "zone_id": "MAKEUP",
+          "name": "Makeup and cosmetics",
+          "camera_ids": ["CAM_1"],
+          "polygon": [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]
+        },
+        {
+          "zone_id": "SKINCARE",
+          "name": "Skincare brands",
+          "camera_ids": ["CAM_1"],
+          "polygon": [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]
+        },
+        {
+          "zone_id": "ACCESSORIES",
+          "name": "Accessories and nail care",
+          "camera_ids": ["CAM_2"],
+          "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        },
+        {
+          "zone_id": "BILLING",
+          "name": "Billing queue and checkout",
+          "camera_ids": ["CAM_5"],
+          "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        }
       ],
       "camera_roles": {
-        "CAM_1": "ENTRY",
+        "CAM_1": "FLOOR",
         "CAM_2": "FLOOR",
-        "CAM_3": "FLOOR",
-        "CAM_4": "BILLING",
-        "CAM_5": "FLOOR"
+        "CAM_3": "ENTRY",
+        "CAM_5": "BILLING"
       },
       "camera_thresholds": {
-        "CAM_1": {"axis": "y", "position": 0.55, "inbound": "increasing"}
+        "CAM_3": {"axis": "y", "position": 0.5, "inbound": "increasing"}
+      }
+    },
+    {
+      "store_id": "STORE_BLR_002",
+      "name": "Brigade Road — Store 2",
+      "city": "Bangalore",
+      "timezone": "Asia/Kolkata",
+      "open_hours": {"start": "10:00", "end": "22:00"},
+      "zones": [
+        {
+          "zone_id": "ENTRY",
+          "name": "Entry threshold",
+          "camera_ids": ["CAM_ENTRY_1", "CAM_ENTRY_2"],
+          "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        },
+        {
+          "zone_id": "MAKEUP",
+          "name": "Makeup and cosmetics",
+          "camera_ids": ["CAM_ZONE"],
+          "polygon": [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]]
+        },
+        {
+          "zone_id": "SKINCARE",
+          "name": "Skincare brands",
+          "camera_ids": ["CAM_ZONE"],
+          "polygon": [[0.5, 0.0], [1.0, 0.0], [1.0, 1.0], [0.5, 1.0]]
+        },
+        {
+          "zone_id": "BILLING",
+          "name": "Billing queue and checkout",
+          "camera_ids": ["CAM_BILLING_AREA"],
+          "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]
+        }
+      ],
+      "camera_roles": {
+        "CAM_ENTRY_1": "ENTRY",
+        "CAM_ENTRY_2": "ENTRY",
+        "CAM_ZONE": "FLOOR",
+        "CAM_BILLING_AREA": "BILLING"
+      },
+      "camera_thresholds": {
+        "CAM_ENTRY_1": {"axis": "y", "position": 0.5, "inbound": "increasing"},
+        "CAM_ENTRY_2": {"axis": "y", "position": 0.5, "inbound": "increasing"}
       }
     }
   ]

@@ -60,17 +60,35 @@ def _layout() -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"stores": []}
 
 
-def _seed_events(db) -> None:
-    """Seed events.jsonl with current timestamps if no events exist within the last 24h."""
+def _clear_stale_seed_data(db) -> None:
+    """
+    Wipe events, visitors, and transactions seeded by previous deployments.
+    Called only when FORCE_RESEED=true is set — used once to replace demo/stale
+    data with real CCTV-derived events on the production database.
+    """
+    db.execute(text("DELETE FROM events"))
+    db.execute(text("DELETE FROM visitors"))
+    db.execute(text("DELETE FROM transactions"))
+    db.commit()
+    logger.info(json.dumps({"event": "force_reseed_cleared"}))
+
+
+def _seed_events(db) -> timedelta | None:
+    """
+    Seed real pipeline events from events.jsonl, rebased to the current time window.
+    Returns the rebase offset so _seed_transactions can use the same offset and
+    preserve the relative timing required for POS-to-billing-zone correlation.
+    Returns None if seeding was skipped (already seeded or no file).
+    """
     since = datetime.now(timezone.utc) - timedelta(hours=24)
     if db.scalar(select(Event.event_id).where(Event.timestamp >= since).limit(1)):
-        return
+        return None
     seed_path = Path(os.getenv("EVENTS_SEED_PATH", "events.jsonl"))
-    if not seed_path.exists():
-        return
+    if not seed_path.exists() or seed_path.is_dir():
+        return None
     raw = [json.loads(line) for line in seed_path.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not raw:
-        return
+        return None
     anchor = min(datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00")) for e in raw)
     offset = datetime.now(timezone.utc) - anchor
     for e in raw:
@@ -91,6 +109,49 @@ def _seed_events(db) -> None:
         ))
     db.commit()
     logger.info(json.dumps({"event": "seed_complete", "count": len(raw)}))
+    return offset
+
+
+def _seed_transactions(db, events_offset: timedelta | None) -> None:
+    """
+    Seed real POS transactions from pos_transactions.jsonl, applying the same
+    rebase offset as _seed_events so POS-to-billing correlation windows are preserved.
+    If events_offset is None (events were already seeded), transactions are rebased
+    independently to keep them within the 24-hour analytics window.
+    """
+    since = datetime.now(timezone.utc) - timedelta(hours=24)
+    if db.scalar(select(Transaction.transaction_id).where(Transaction.timestamp >= since).limit(1)):
+        return
+    seed_path = Path(os.getenv("POS_SEED_PATH", "pos_transactions.jsonl"))
+    if not seed_path.exists() or seed_path.is_dir():
+        return
+    raw = [json.loads(line) for line in seed_path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    if not raw:
+        return
+    if events_offset is not None:
+        offset = events_offset
+    else:
+        # No shared offset — rebase so the earliest transaction sits 20 min ago.
+        parsed = [datetime.fromisoformat(t["timestamp"]).astimezone(timezone.utc) for t in raw]
+        oldest = min(parsed)
+        offset = (datetime.now(timezone.utc) - timedelta(minutes=20)) - oldest
+    for t in raw:
+        original_ts = datetime.fromisoformat(t["timestamp"]).astimezone(timezone.utc)
+        rebased_ts = original_ts + offset
+        statement = (
+            insert(Transaction)
+            .values(
+                transaction_id=t["transaction_id"],
+                store_id=t["store_id"],
+                timestamp=rebased_ts,
+                basket_value_inr=float(t.get("basket_value_inr", 0)),
+                transaction_metadata=t.get("metadata", {}),
+            )
+            .on_conflict_do_nothing(index_elements=["transaction_id"])
+        )
+        db.execute(statement)
+    db.commit()
+    logger.info(json.dumps({"event": "pos_seed_complete", "count": len(raw)}))
 
 
 @asynccontextmanager
@@ -102,7 +163,13 @@ async def lifespan(_: FastAPI):
             if not db.get(Store, item["store_id"]):
                 db.add(Store(store_id=item["store_id"], name=item.get("name", ""), city=item.get("city", ""), layout=item))
         db.commit()
-        _seed_events(db)
+        # FORCE_RESEED=true clears any stale demo data so the real CCTV-derived
+        # events.jsonl and pos_transactions.jsonl are seeded on first deploy.
+        # Set this env var once on Render, trigger a manual redeploy, then remove it.
+        if os.getenv("FORCE_RESEED", "").lower() in {"1", "true", "yes"}:
+            _clear_stale_seed_data(db)
+        offset = _seed_events(db)
+        _seed_transactions(db, offset)
     yield
 
 

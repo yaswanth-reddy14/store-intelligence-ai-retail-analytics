@@ -5,7 +5,11 @@ htmlcov/
 .env
 node_modules/
 dist/
-events.jsonl
 *.pyc
 *.sqlite
 *.pt
+# events.jsonl and pos_transactions.jsonl ARE committed — they are the real
+# pipeline output from the supplied CCTV clips and POS export.
+# Do NOT add them back here.
+cam_videos/
+*.mp4

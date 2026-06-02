@@ -14,6 +14,10 @@ from uuid import uuid4
 DB_PATH = Path(f"tests/test_api_{os.getpid()}.sqlite")
 os.environ["DATABASE_URL"] = f"sqlite:///./{DB_PATH.as_posix()}"
 os.environ["REDIS_URL"] = "redis://localhost:6399/0"
+# Disable seed-file loading so the test database starts empty and assertions
+# on exact visitor counts remain deterministic.
+os.environ["EVENTS_SEED_PATH"] = "__no_seed_events__"
+os.environ["POS_SEED_PATH"] = "__no_seed_pos__"
 
 from fastapi.testclient import TestClient
 
