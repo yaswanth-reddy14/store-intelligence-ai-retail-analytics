@@ -14,3 +14,6 @@ COPY config ./config
 COPY events.jsonl ./events.jsonl
 COPY pos_transactions.jsonl ./pos_transactions.jsonl
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+
+COPY events.jsonl ./events.jsonl
+COPY pos_transactions.jsonl ./pos_transactions.jsonl
