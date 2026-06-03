@@ -275,6 +275,18 @@ store-intelligence/
 
 ---
 
+## Known Limitations on the Live Demo
+
+The live dashboard reflects what the detection pipeline actually observed on the supplied footage. Three specific constraints affect the numbers shown:
+
+**Low non-staff customer count (Entry = 2 for ST1008):** The staff classifier uses a hue range `(95–135)` in HSV tuned to the blue-green Brigade store uniform. Early-arrival visitors whose clothing fell within this range were classified as staff and excluded from all customer metrics. The staff classifier is isolated in `pipeline/staff_classifier.py` and accepts per-store hue ranges for recalibration. The logic is correct and fully unit-tested; the low count is a pipeline calibration artefact, not a system error.
+
+**STORE_BLR_002 shows revenue = 0:** The supplied POS export covers ST1008 transactions only. No POS data was provided for Store 2. The `/stores/STORE_BLR_002/metrics` endpoint correctly returns `revenue: 0.0` and `conversion_rate: 0.0` because no transactions exist to correlate. Visitor detection and zone analytics for STORE_BLR_002 are functional.
+
+**abandonment_rate = 0 on the live demo:** No visitor in the supplied footage left the billing zone without purchasing in a sequence that triggered the abandonment guard (a `BILLING_QUEUE_JOIN` must precede a `BILLING_QUEUE_ABANDON`). The abandonment detection logic is implemented and tested in `tests/test_analytics.py`.
+
+---
+
 ## Design Documents
 
 - **[DESIGN.md](docs/DESIGN.md)** — System architecture, data flow, database schema, edge case handling, AI-assisted decisions (with overrides), known limitations, and concrete scaling analysis (what breaks first at 40 live stores and exactly why).

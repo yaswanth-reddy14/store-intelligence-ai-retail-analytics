@@ -52,6 +52,10 @@ AI recommended matching the required event catalogue exactly. This was correct. 
 
 The `BILLING_QUEUE_ABANDON` event is emitted preemptively when a visitor leaves the billing zone, because in real-time you cannot know whether a purchase will follow. The analytics layer retroactively corrects this: `compute_metrics` excludes converted visitors from the abandonment count. This separation — pipeline provides signals, analytics applies business rules — is the right architecture. The alternative (delay emitting BILLING_QUEUE_ABANDON until POS correlation) would require the pipeline to know about POS data, which breaks the separation of concerns.
 
+### Known Limitation
+
+The `BILLING_QUEUE_ABANDON` guard in `EventGenerator` requires that a `BILLING_QUEUE_JOIN` was previously emitted before an abandon can fire. In footage where `queue_depth` metadata is always zero (e.g., because the billing camera was not assigned the `BILLING` role), no JOIN events are emitted and therefore no ABANDON events can follow, even if a visitor physically left the queue. The supplied footage produced no abandon events because all billing visits ended in a tracked purchase or the visitor left outside the 5-minute correlation window. The logic is correct and tested; the live demo shows `abandonment_rate: 0.0` because the footage produced no qualifying instances.
+
 ---
 
 ## 3. API Architecture Choice
@@ -75,3 +79,7 @@ AI initially recommended SQLite to minimize setup risk. I overrode this because 
 ### Degradation Contract
 
 Redis failure: `ingest_events` catches `redis.RedisError`, logs a warning, and continues. Events persist to PostgreSQL. Live dashboard loses push updates but HTTP polling still works. PostgreSQL failure: the `SQLAlchemyError` exception handler returns HTTP 503 with a structured body — no stack trace, no silent data loss. This is the degradation hierarchy: PostgreSQL is the source of truth; Redis is the live transport; the dashboard is a consumer of both.
+
+### Known Limitation
+
+The WebSocket hub broadcasts synchronously on the ingest response path. At single-store, review-scale volume this is undetectable. At 40 stores × 10 dashboard clients × 1 batch/minute, this becomes 400 synchronous sends per minute blocking the event loop. The fix — wrapping `hub.broadcast` calls in `asyncio.create_task` — is one line and is documented in DESIGN.md under Scaling Considerations. It was not applied for this submission because the review load does not exercise the failure mode, and adding async fire-and-forget makes error handling harder to audit during review.

@@ -16,6 +16,14 @@ POS transactions follow a separate idempotent ingestion route. The supplied POS 
 
 `stores` holds normalized layouts. `visitors` stores stable re-ID tokens and staff flags. `sessions` is available for durable session materialization as volume grows. `events` is the append-only behavioral ledger with indexed store/time, type/time, and visitor/time access paths. `transactions` stores invoice-level POS facts. `metrics` and `anomalies` support future rollups and operational history. Current query endpoints compute directly from the recent event window so outputs always vary with ingested data and remain easy to audit.
 
+## Repository Structure Note
+
+The challenge suggests a flat `pipeline/` layout with `emit.py` and a flat `app/` layout with one file per concern (`ingestion.py`, `metrics.py`, `funnel.py`, `anomalies.py`, `health.py`). This repository deviates from that suggestion for two reasons.
+
+The pipeline is decomposed into seven single-responsibility modules (`detect.py`, `tracker.py`, `reid.py`, `staff_classifier.py`, `zones.py`, `event_generator.py`, `publisher.py`) rather than two, because each adapter has a distinct failure mode and test surface. Merging them would make unit testing the re-ID threshold, the staff hue classifier, and the zone polygon lookup impossible without video files.
+
+The backend consolidates all analytics into a single `analytics.py` module rather than separate `metrics.py`, `funnel.py`, `anomalies.py` files because `compute_metrics`, `compute_funnel`, `compute_heatmap`, and `detect_anomalies` share the `_non_staff`, `correlate_purchases`, and `_active_visitors` helpers. Splitting them across files would require either duplicating those helpers or creating a shared utility that adds an import layer with no benefit. All four functions are individually unit-tested in `tests/test_analytics.py`.
+
 ## Actual Dataset Adaptation
 
 The uploaded layout workbook is drawing-heavy rather than tabular. Its labels include Maybelline, Lakme, Faces, Mars/Nybae, Alps Goodness, L'Oreal, Beauty Essentials, Accessories, Aqualogica, DermDoc, Minimalist, Foxtale, Pilgrim, men's care, and related fixtures. The normalized layout groups these into business zones: entry, makeup, skincare, accessories, and billing. Camera mappings remain editable because the supplied five-video bundle does not match the generic three-angle fixture description exactly.
