@@ -161,7 +161,8 @@ The supplied Brigade bundle differs from the generic fixture description in the 
 | 20-minute clips per camera angle | 5 clips · 1080p · 2.1–2.5 min each |
 | `store_layout.json` (tabular JSON) | Excel workbook with floor-plan drawing and zone labels |
 | `pos_transactions.csv` (4-column) | Line-item retail report · 101 rows · 24 invoices |
-| `sample_events.jsonl`, `assertions.py` | Not included in the bundle |
+| `sample_events.jsonl` | Not included in the Purplle data bundle |
+| `assertions.py` | Written independently — included in repository root |
 
 `config/store_layout.json` normalises the floor-plan into the challenge contract format. `scripts/load_pos.py` groups line items into invoice-level totals. Camera roles are configuration, not hard-coded assumptions.
 
@@ -261,9 +262,9 @@ store-intelligence/
 │   ├── test_pipeline_components.py  # Tracker, zone lookup, publisher
 │   └── test_schemas.py      # Pydantic schema validation
 ├── config/
-│   └── store_layout.json    # Zone polygons, camera roles, entry thresholds for ST1008
+│   └── store_layout.json    # Zone polygons, camera roles, entry thresholds for ST1008 and STORE_BLR_002
 ├── scripts/
-│   ├── demo_events.py       # Seeds 49 realistic events + 5 POS transactions
+│   ├── demo_events.py       # Local development seed helper — NOT used for committed events.jsonl or production analytics
 │   └── load_pos.py          # Normalises Brigade POS export into challenge schema
 ├── docs/
 │   ├── DESIGN.md            # Architecture · data flow · AI-assisted decisions · scaling analysis
