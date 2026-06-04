@@ -20,7 +20,7 @@ services:
       # After the deploy succeeds, remove or set to false — you do not want it
       # clearing the database on every subsequent restart.
       - key: FORCE_RESEED
-        value: "true"
+        value: "false"
 
   - type: web
     name: store-intelligence-dashboard
