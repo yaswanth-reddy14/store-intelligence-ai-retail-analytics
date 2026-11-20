@@ -325,6 +325,17 @@ async def recent_events(store_id: str, limit: int = 100):
         return {"events": [_event_dict(row) for row in rows]}
 
 
+@app.get("/", include_in_schema=False)
+async def root():
+    return {
+        "service": "Purplle Store Intelligence API",
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/health",
+        "dashboard": "https://store-intelligence-gamma.vercel.app",
+    }
+
+
 @app.get("/health")
 async def health():
     try:
