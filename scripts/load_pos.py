@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -102,7 +103,9 @@ if __name__ == "__main__":
         response = requests.post(
             f"{args.api_url.rstrip('/')}/transactions/ingest",
             json={"transactions": transactions},
+            headers={"X-Ingest-Key": os.environ["INGEST_API_KEY"]},
             timeout=30,
+            allow_redirects=False,
         )
         response.raise_for_status()
         print(response.json())

@@ -33,6 +33,7 @@ def event(event_id=None, visitor="v1", kind="ENTRY", zone=None, queue=None):
 
 
 def test_api_acceptance_surface(monkeypatch):
+    monkeypatch.setenv("INGEST_API_KEY", "integration-test-key")
     monkeypatch.setattr(redis_client, "xadd", lambda *args, **kwargs: "1-0")
     monkeypatch.setattr(redis_client, "ping", lambda: True)
     duplicate_id = str(uuid4())
@@ -44,6 +45,9 @@ def test_api_acceptance_surface(monkeypatch):
         {"event_id": "bad"},
     ]}
     with TestClient(app) as client:
+        assert client.post("/events/ingest", json=payload).status_code == 401
+        assert client.post("/transactions/ingest", json={"transactions": []}).status_code == 401
+        client.headers["X-Ingest-Key"] = "integration-test-key"
         result = client.post("/events/ingest", json=payload)
         assert result.status_code == 200
         assert result.json()["accepted"] == 4
@@ -61,6 +65,9 @@ def test_api_acceptance_surface(monkeypatch):
         assert client.get("/stores/ST1008/anomalies").status_code == 200
         assert len(client.get("/stores/ST1008/events").json()["events"]) == 4
         assert client.get("/health").json()["redis"] == "ok"
+        assert client.get("/stores/ST1008/events?limit=-1").status_code == 422
+        monkeypatch.delenv("INGEST_API_KEY")
+        assert client.post("/events/ingest", json=payload).status_code == 503
 
 
 def teardown_module():

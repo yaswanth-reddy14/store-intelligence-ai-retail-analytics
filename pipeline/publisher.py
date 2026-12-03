@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from pathlib import Path
 
 import requests
@@ -32,7 +33,9 @@ class Publisher:
             response = requests.post(
                 f"{self.api_url.rstrip('/')}/events/ingest",
                 json={"events": self.buffer},
+                headers={"X-Ingest-Key": os.getenv("INGEST_API_KEY", "")},
                 timeout=30,
+                allow_redirects=False,
             )
             response.raise_for_status()
         except requests.RequestException as exc:

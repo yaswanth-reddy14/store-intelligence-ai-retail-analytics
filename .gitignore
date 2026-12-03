@@ -3,6 +3,10 @@ __pycache__/
 .coverage
 htmlcov/
 .env
+.env.*
+!.env.example
+.venv/
+*.tsbuildinfo
 node_modules/
 dist/
 *.pyc

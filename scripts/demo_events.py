@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -39,7 +40,8 @@ if __name__ == "__main__":
             events.append(event(visitor, "BILLING_QUEUE_ABANDON", seen + timedelta(minutes=4), store_id, "BILLING"))
         if index <= 4:
             events.append(event(visitor, "EXIT", seen + timedelta(minutes=5), store_id))
-    response = requests.post(f"{args.api_url}/events/ingest", json={"events": events}, timeout=30)
+    headers = {"X-Ingest-Key": os.environ["INGEST_API_KEY"]}
+    response = requests.post(f"{args.api_url}/events/ingest", json={"events": events}, headers=headers, timeout=30, allow_redirects=False)
     response.raise_for_status()
     print({"events": response.json()})
     # Use uuid4 for transaction IDs so re-running always injects fresh transactions with current timestamps
@@ -53,6 +55,6 @@ if __name__ == "__main__":
         }
         for index in range(1, 6)
     ]
-    response = requests.post(f"{args.api_url}/transactions/ingest", json={"transactions": transactions}, timeout=30)
+    response = requests.post(f"{args.api_url}/transactions/ingest", json={"transactions": transactions}, headers=headers, timeout=30, allow_redirects=False)
     response.raise_for_status()
     print({"transactions": response.json()})

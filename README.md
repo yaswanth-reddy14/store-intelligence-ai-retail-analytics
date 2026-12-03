@@ -64,8 +64,8 @@ No demo data. No synthetic visitors. No hardcoded metrics.
 Three commands from clone to live dashboard:
 
 ```bash
-git clone https://github.com/yaswanth-reddy14/store-intelligence
-cd "store-intelligence"
+git clone https://github.com/yaswanth-reddy14/store-intelligence-ai-retail-analytics.git
+cd store-intelligence-ai-retail-analytics
 docker compose up --build
 ```
 
@@ -76,7 +76,6 @@ To re-generate events from the challenge clips (if you have the videos locally):
 
 ```bash
 bash pipeline/run.sh          # regenerate events.jsonl + pos_transactions.jsonl
-docker compose restart api    # reseed the database
 ```
 
 | URL | What you see |
@@ -85,6 +84,32 @@ docker compose restart api    # reseed the database
 | `http://localhost:8000/docs` | Interactive Swagger API docs |
 | `http://localhost:8000/stores/ST1008/metrics` | Store metrics JSON |
 | `http://localhost:8000/health` | PostgreSQL + Redis + feed freshness |
+
+### Hosted deployment
+
+On Render, build the API from `Dockerfile.render-api` at the repository root.
+It binds to `PORT` and uses `/health` for readiness. Configure
+`DATABASE_URL` for PostgreSQL, `REDIS_URL` for stream publication, and
+`CORS_ORIGINS` as a comma-separated list of the exact dashboard origins.
+PostgreSQL must be reachable. Redis is optional for dashboard reads.
+For an assigned database, `alembic -c backend/alembic.ini upgrade head` uses
+the same `DATABASE_URL` as the application.
+
+Set a server-side `INGEST_API_KEY` in Render or in the local Compose environment
+when using the event or POS ingestion endpoints. Export the same value into the
+publisher's environment. The publisher sends it in the `X-Ingest-Key` request
+header. The static dashboard only needs `VITE_API_URL`.
+
+Set the dashboard root to `frontend` on Vercel and use `npm ci` and
+`npm run build`. Set `VITE_API_URL` to the HTTPS origin of the Render API
+before building. Render's static-site configuration uses the same build and
+produces `frontend/dist`. Docker Compose proxies the local API and WebSocket
+paths through Nginx.
+
+The API seeds the committed sample files when it starts without recent data.
+To append regenerated data to an existing installation, use the authenticated
+publisher. If the dashboard fails to load, check `VITE_API_URL`, the backend
+health endpoint, and the configured dashboard origin.
 
 ---
 

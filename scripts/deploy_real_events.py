@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -52,7 +53,9 @@ def post_batch(api_url: str, endpoint: str, key: str, items: list[dict], batch_s
         r = requests.post(
             f"{api_url.rstrip('/')}/{endpoint}",
             json={key: batch},
+            headers={"X-Ingest-Key": os.environ["INGEST_API_KEY"]},
             timeout=60,
+            allow_redirects=False,
         )
         r.raise_for_status()
         result = r.json()
