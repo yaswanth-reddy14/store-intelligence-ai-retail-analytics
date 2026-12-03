@@ -5,7 +5,7 @@ import { Activity, AlertTriangle, BarChart3, HeartPulse, LayoutDashboard, Map, R
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import "./styles.css";
 
-const API = import.meta.env.VITE_API_URL || "/api";
+const API = (import.meta.env.VITE_API_URL?.trim() || "/api").replace(/\/+$/, "");
 const STORE = "ST1008";
 const pages = [
   ["Overview", LayoutDashboard], ["Live Events", Radio], ["Funnel", BarChart3],
@@ -29,8 +29,9 @@ function App() {
   const health = useQuery({ queryKey: ["health"], queryFn: () => get("/health"), refetchInterval: 5000 });
   const [trend, setTrend] = useState<any[]>([]);
   useEffect(() => {
-    const wsBase = API.startsWith("/") ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}` : API.replace(/^http/, "ws");
-    const socket = new WebSocket(`${wsBase}/ws`);
+    const wsURL = new URL(`${API.startsWith("/") ? "" : API}/ws`, location.origin);
+    wsURL.protocol = wsURL.protocol === "https:" ? "wss:" : "ws:";
+    const socket = new WebSocket(wsURL);
     socket.onmessage = () => client.invalidateQueries();
     socket.onopen = () => socket.send("dashboard-ready");
     return () => socket.close();
@@ -47,7 +48,9 @@ function App() {
     </aside>
     <main>
       <header><div><h1>{page}</h1><p>Brigade Road · Bangalore · Live intelligence</p></div><div className="status"><span className="live-dot" />Realtime</div></header>
-      {page === "Overview" && <Overview metrics={metrics.data || {}} trend={trend} />}
+      {metrics.isError && <p className="panel" role="alert">The dashboard API is unavailable. It will retry automatically.</p>}
+      {page === "Overview" && metrics.data && <Overview metrics={metrics.data} trend={trend} />}
+      {page === "Overview" && metrics.isPending && <p className="panel" role="status">Loading store metrics…</p>}
       {page === "Live Events" && <Events rows={events.data?.events || []} />}
       {page === "Funnel" && <Funnel stages={funnel.data?.stages || []} />}
       {page === "Heatmap" && <Heatmap zones={heatmap.data?.zones || []} />}

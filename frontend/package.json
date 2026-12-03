@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build"},
+  "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc --noEmit && vite build"},
   "dependencies": {
     "@tanstack/react-query": "^5.66.9",
     "lucide-react": "^0.468.0",

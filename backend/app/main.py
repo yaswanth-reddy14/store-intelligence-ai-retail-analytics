@@ -7,12 +7,14 @@ import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from secrets import compare_digest
 from uuid import uuid4
 
 import redis
-from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyHeader
 from pydantic import ValidationError
 from sqlalchemy import select, text
 from sqlalchemy.dialects.postgresql import insert
@@ -25,7 +27,23 @@ from .schemas import EventIn, IngestRequest, TransactionIngestRequest
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 logger = logging.getLogger("store-intelligence")
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
-redis_client = redis.Redis.from_url(REDIS_URL, decode_responses=True)
+redis_client = redis.Redis.from_url(
+    REDIS_URL, decode_responses=True, socket_connect_timeout=1, socket_timeout=1
+)
+cors_origins = [
+    origin.strip() for origin in os.getenv(
+        "CORS_ORIGINS", "http://localhost:3000,http://localhost:5173"
+    ).split(",") if origin.strip()
+]
+ingest_header = APIKeyHeader(name="X-Ingest-Key", auto_error=False)
+
+
+def authorize_ingest(supplied_key: str | None = Depends(ingest_header)) -> None:
+    key = os.getenv("INGEST_API_KEY")
+    if not key:
+        raise HTTPException(503, "Ingestion is unavailable until an API key is configured.")
+    if not supplied_key or not compare_digest(supplied_key.encode(), key.encode()):
+        raise HTTPException(401, "A valid ingestion key is required.")
 
 
 class SocketHub:
@@ -41,7 +59,7 @@ class SocketHub:
 
     async def broadcast(self, payload: dict) -> None:
         dead = []
-        for client in self.clients:
+        for client in tuple(self.clients):
             try:
                 await client.send_json(payload)
             except Exception:
@@ -58,19 +76,6 @@ def _layout() -> dict:
     if not path.exists():
         path = Path("config/store_layout.json")
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"stores": []}
-
-
-def _clear_stale_seed_data(db) -> None:
-    """
-    Wipe events, visitors, and transactions seeded by previous deployments.
-    Called only when FORCE_RESEED=true is set — used once to replace demo/stale
-    data with real CCTV-derived events on the production database.
-    """
-    db.execute(text("DELETE FROM events"))
-    db.execute(text("DELETE FROM visitors"))
-    db.execute(text("DELETE FROM transactions"))
-    db.commit()
-    logger.info(json.dumps({"event": "force_reseed_cleared"}))
 
 
 def _seed_events(db) -> timedelta | None:
@@ -163,11 +168,6 @@ async def lifespan(_: FastAPI):
             if not db.get(Store, item["store_id"]):
                 db.add(Store(store_id=item["store_id"], name=item.get("name", ""), city=item.get("city", ""), layout=item))
         db.commit()
-        # FORCE_RESEED=true clears any stale demo data so the real CCTV-derived
-        # events.jsonl and pos_transactions.jsonl are seeded on first deploy.
-        # Set this env var once on Render, trigger a manual redeploy, then remove it.
-        if os.getenv("FORCE_RESEED", "").lower() in {"1", "true", "yes"}:
-            _clear_stale_seed_data(db)
         offset = _seed_events(db)
         _seed_transactions(db, offset)
     yield
@@ -176,7 +176,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="Purplle Store Intelligence API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -227,7 +227,7 @@ def _window_rows(store_id: str, hours: int = 24):
     return events, transactions
 
 
-@app.post("/events/ingest")
+@app.post("/events/ingest", dependencies=[Depends(authorize_ingest)])
 async def ingest_events(request: IngestRequest, req: Request):
     accepted, duplicates, errors, outgoing = 0, 0, [], []
     with SessionLocal() as db:
@@ -270,7 +270,7 @@ async def ingest_events(request: IngestRequest, req: Request):
     return {"accepted": accepted, "duplicates": duplicates, "rejected": len(errors), "errors": errors}
 
 
-@app.post("/transactions/ingest")
+@app.post("/transactions/ingest", dependencies=[Depends(authorize_ingest)])
 async def ingest_transactions(request: TransactionIngestRequest):
     accepted, duplicates = 0, 0
     with SessionLocal() as db:
@@ -319,9 +319,9 @@ async def anomalies(store_id: str):
 
 
 @app.get("/stores/{store_id}/events")
-async def recent_events(store_id: str, limit: int = 100):
+async def recent_events(store_id: str, limit: int = Query(100, ge=1, le=500)):
     with SessionLocal() as db:
-        rows = db.scalars(select(Event).where(Event.store_id == store_id).order_by(Event.timestamp.desc()).limit(min(limit, 500)))
+        rows = db.scalars(select(Event).where(Event.store_id == store_id).order_by(Event.timestamp.desc()).limit(limit))
         return {"events": [_event_dict(row) for row in rows]}
 
 
@@ -337,13 +337,16 @@ async def root():
 
 
 @app.get("/health")
-async def health():
+def health():
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         postgres = "ok"
     except SQLAlchemyError:
-        postgres = "unavailable"
+        return JSONResponse(
+            status_code=503,
+            content={"api": "ok", "postgresql": "unavailable", "redis": "unknown", "feeds": []},
+        )
     try:
         redis_status = "ok" if redis_client.ping() else "unavailable"
     except redis.RedisError:
@@ -362,9 +365,15 @@ async def health():
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+    origin = websocket.headers.get("origin")
+    if origin and origin not in cors_origins:
+        await websocket.close(code=1008)
+        return
     await hub.connect(websocket)
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
+        pass
+    finally:
         hub.disconnect(websocket)

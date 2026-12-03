@@ -14,18 +14,13 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
-      # ── One-time reseed ────────────────────────────────────────────────────
-      # Set FORCE_RESEED=true the FIRST time you deploy with the real events.jsonl.
-      # This clears any stale demo data and seeds the DB with CCTV-derived events.
-      # After the deploy succeeds, remove or set to false — you do not want it
-      # clearing the database on every subsequent restart.
-      - key: FORCE_RESEED
-        value: "false"
+      - key: INGEST_API_KEY
+        generateValue: true
 
   - type: web
     name: store-intelligence-dashboard
     runtime: static
-    buildCommand: cd frontend && npm install && npm run build
+    buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: ./frontend/dist
     pullRequestPreviewsEnabled: false
     envVars:
